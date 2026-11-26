@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vevalastore.vercel.app/sitemap.xml
