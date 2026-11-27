@@ -263,7 +263,7 @@ const fdate = iso => iso ? new Date(iso).toLocaleString('pt-PT', { day: '2-digit
 const waTo = (phone, text) => { let d = digits(phone); if (d.length === 9) d = '244' + d; return `https://wa.me/${d}${text ? '?text=' + encodeURIComponent(text) : ''}`; };
 const toLocalInput = iso => { const d = new Date(iso); if (!iso || isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
-const D = { categories: [], delivery_zones: [], products: [], banners: [], customers: [], coupons: [], orders: [], testimonials: [], leads: [], settings: {}, missing: [] };
+const D = { categories: [], delivery_zones: [], payment_methods: [], products: [], banners: [], customers: [], coupons: [], orders: [], testimonials: [], leads: [], settings: {}, missing: [] };
 const kz = n => Number(n || 0).toLocaleString('pt-PT', { maximumFractionDigits: 0, useGrouping: 'always' }) + ' ' + (D.settings.currency || 'Kz');
 const STATUS = { novo: 'Novo', confirmado: 'Confirmado', enviado: 'Enviado', entregue: 'Entregue', cancelado: 'Cancelado' };
 const REV = ['confirmado', 'enviado', 'entregue'];   /* estados que contam como venda */
@@ -316,7 +316,7 @@ async function dbUpdate(t, id, patch) {
 }
 async function dbDelete(t, id) { await api('DELETE', `${t}?id=eq.${encodeURIComponent(id)}`); D[t] = D[t].filter(x => x.id !== id); }
 
-const TABLES = { categories: 'order=position.asc', delivery_zones: 'order=position.asc', products: 'order=created_at.desc', banners: 'order=position.asc', customers: '', coupons: '', orders: 'order=created_at.desc', testimonials: 'order=created_at.desc', leads: 'order=created_at.desc' };
+const TABLES = { categories: 'order=position.asc', delivery_zones: 'order=position.asc', payment_methods: 'order=position.asc', products: 'order=created_at.desc', banners: 'order=position.asc', customers: '', coupons: '', orders: 'order=created_at.desc', testimonials: 'order=created_at.desc', leads: 'order=created_at.desc' };
 async function loadAll() {
   D.missing = [];
   const keys = Object.keys(TABLES);
@@ -461,7 +461,7 @@ const ENT = {
   banners: {
     table: 'banners', one: 'banner', title: 'Banners', sub: 'Os banners rodam no topo da loja, um de cada vez.', order: true, folder: 'banners', defaults: { active: true },
     fields: [{ k: 'title', l: 'Título', t: 'text', req: 1, w: 'full' }, { k: 'subtitle', l: 'Subtítulo', t: 'textarea', w: 'full', rows: 2 }, { k: 'button_text', l: 'Texto do botão', t: 'text', ph: 'Ver coleção' }, { k: 'link', l: 'Link do botão', t: 'text', ph: '#loja' },
-      { k: 'image_url', l: 'Imagem (vertical, de preferência)', t: 'image' }, { k: 'active', l: 'Visível na loja', t: 'check', w: 'full' }],
+      { k: 'image_url', l: 'Imagem horizontal (1920 × 800 px, formato largo)', t: 'image', h: 'Usa uma foto na horizontal (paisagem). Fotos na vertical ficam cortadas.' }, { k: 'active', l: 'Visível na loja', t: 'check', w: 'full' }],
     row: b => ({ img: b.image_url, title: b.title || '(sem título)', sub: esc(b.subtitle || '') }), valid: v => v.title ? '' : 'Escreve o título.', del: 'Apagar este banner?'
   },
   cupoes: {
@@ -472,9 +472,22 @@ const ENT = {
   },
   zonas: {
     table: 'delivery_zones', one: 'zona', title: 'Zonas de entrega', sub: 'O cliente escolhe a zona no checkout e a taxa muda conforme o valor que definires aqui. Se não tiveres nenhuma zona ativa, a loja usa a taxa única das Definições.', order: true, folder: null, defaults: { active: true, fee: 0 },
-    fields: [{ k: 'name', l: 'Nome da zona', t: 'text', req: 1, w: 'full', ph: 'Ex.: Luanda — Talatona' }, { k: 'fee', l: 'Taxa de entrega (Kz)', t: 'number', req: 1, h: '0 = entrega sem custo nesta zona.' }, { k: 'active', l: 'Disponível na loja', t: 'check', w: 'full' }],
+    fields: [{ k: 'name', l: 'Nome da zona', t: 'text', req: 1, w: 'full', ph: 'Ex.: Waku Kungo — Centro' }, { k: 'fee', l: 'Taxa de entrega (Kz)', t: 'number', req: 1, h: '0 = entrega sem custo nesta zona.' }, { k: 'active', l: 'Disponível na loja', t: 'check', w: 'full' }],
     row: z => ({ title: z.name, sub: z.fee > 0 ? kz(z.fee) : 'Entrega sem custo' }), before: v => ({ ...v, fee: v.fee || 0 }),
     valid: v => !v.name ? 'Escreve o nome da zona.' : v.fee == null || v.fee < 0 ? 'Indica a taxa (0 se for grátis).' : '', del: 'Apagar esta zona?'
+  },
+  pagamentos: {
+    table: 'payment_methods', one: 'forma de pagamento', title: 'Formas de pagamento', sub: 'Cada forma de pagamento mostra o seu logo e os dados no checkout. Ex.: Multicaixa Express, Unitel Money, Afrimoney, transferência, pagamento na entrega.', order: true, folder: 'payments', defaults: { active: true, kind: 'wallet' },
+    fields: [{ k: 'name', l: 'Nome', t: 'text', req: 1, w: 'full', ph: 'Ex.: Unitel Money' },
+      { k: 'image_url', l: 'Logo', t: 'image', h: 'Aparece no checkout e na secção Pagamento. Fundo branco ou transparente fica melhor.' },
+      { k: 'kind', l: 'Tipo', t: 'select', opts: () => [['wallet', 'Carteira móvel / app (Express, Unitel Money, Afrimoney…)'], ['bank', 'Transferência bancária'], ['cod', 'Pagamento na entrega'], ['other', 'Outro']] },
+      { k: 'bank', l: 'Banco (se for transferência)', t: 'text', ph: 'Ex.: BAI' },
+      { k: 'account', l: 'Número ou IBAN', t: 'text', w: 'full', h: 'Deixa vazio para combinarmos os dados pelo WhatsApp. Não é preciso para pagamento na entrega.' },
+      { k: 'holder', l: 'Nome do titular', t: 'text' },
+      { k: 'note', l: 'Instruções extra (opcional)', t: 'textarea', rows: 2, w: 'full', ph: 'Ex.: Usa o nome do pedido como referência.' },
+      { k: 'active', l: 'Disponível na loja', t: 'check', w: 'full' }],
+    row: m => ({ img: m.image_url, title: m.name, sub: esc(({ wallet: 'Carteira / app', bank: 'Transferência', cod: 'Na entrega', other: 'Outro' })[m.kind] || 'Outro') + (m.account ? ' · ' + esc(m.account) : ' · dados combinados pelo WhatsApp') }),
+    before: v => ({ ...v, kind: v.kind || 'wallet' }), valid: v => v.name ? '' : 'Escreve o nome da forma de pagamento.', del: 'Apagar esta forma de pagamento?'
   },
   opinioes: {
     table: 'testimonials', one: 'opinião', title: 'Opiniões de clientes', sub: 'Aparecem na loja na secção “Quem já comprou”. Usa só opiniões reais.', folder: null, defaults: { active: true, rating: 5 },
@@ -690,9 +703,10 @@ function csv(rows, name) {
    DEFINIÇÕES
    ============================================================ */
 const SET_GROUPS = [
-  ['Loja', [{ k: 'store_name', l: 'Nome da loja', t: 'text' }, { k: 'slogan', l: 'Slogan', t: 'text' }, { k: 'whatsapp', l: 'WhatsApp para encomendas', t: 'text', h: 'Só números. Ex.: 923330746' }, { k: 'address', l: 'Localização', t: 'text' }, { k: 'announcement', l: 'Faixa de aviso (topo da loja)', t: 'text', w: 'full' }]],
-  ['Vendas e entrega', [{ k: 'currency', l: 'Moeda', t: 'text' }, { k: 'delivery_fee', l: 'Taxa de entrega única (Kz)', t: 'number', h: 'Só é usada se não tiveres zonas ativas (vista Entregas). 0 = não cobrar.' }, { k: 'free_shipping_from', l: 'Entrega grátis a partir de (Kz)', t: 'number', h: '0 = nunca é grátis.' }, { k: 'payment_methods', l: 'Formas de pagamento', t: 'text', w: 'full', h: 'Separadas por vírgula. Ex.: Multicaixa Express, Transferência bancária, Pagamento na entrega' }]],
-  ['Dados de pagamento (mostrados ao cliente no checkout)', [{ k: 'pay_express_number', l: 'Número Multicaixa Express', t: 'text', h: 'Deixa vazio para combinar pelo WhatsApp.' }, { k: 'pay_bank_name', l: 'Banco', t: 'text', ph: 'Ex.: BAI' }, { k: 'pay_bank_iban', l: 'IBAN', t: 'text', w: 'full', ph: 'AO06 …' }, { k: 'pay_bank_holder', l: 'Nome do titular', t: 'text' }, { k: 'pay_note', l: 'Aviso depois de pagar', t: 'textarea', rows: 2, w: 'full', h: 'O comprovativo é enviado pelo WhatsApp, na conversa do pedido.' }]],
+  ['Loja', [{ k: 'store_name', l: 'Nome da loja', t: 'text' }, { k: 'slogan', l: 'Slogan', t: 'text' }, { k: 'whatsapp', l: 'WhatsApp para encomendas', t: 'text', h: 'Só números. Ex.: 923330746' }, { k: 'address', l: 'Localização', t: 'text', ph: 'Waku Kungo, Kuanza Sul' }, { k: 'announcement', l: 'Faixa de aviso (topo da loja)', t: 'text', w: 'full' }]],
+  ['Vendas e entrega', [{ k: 'currency', l: 'Moeda', t: 'text' }, { k: 'delivery_fee', l: 'Taxa de entrega única (Kz)', t: 'number', h: 'Só é usada se não tiveres zonas ativas (vista Entregas). 0 = não cobrar.' }, { k: 'free_shipping_from', l: 'Entrega grátis a partir de (Kz)', t: 'number', h: '0 = nunca é grátis.' }]],
+  ['Pagamento', [{ k: 'pay_note', l: 'Aviso depois de pagar', t: 'textarea', rows: 2, w: 'full', h: 'As formas de pagamento e os logos configuram-se na vista Pagamentos. O comprovativo é enviado pelo WhatsApp.' }]],
+  ['Fichas de produto', [{ k: 'size_guide', l: 'Guia de tamanhos (texto)', t: 'textarea', rows: 4, w: 'full', h: 'Aparece nas peças que têm tamanhos. Ex.: S = 36-38 · M = 40-42 · L = 44. Deixa vazio para esconder.' }]],
   ['Página inicial', [{ k: 'hero_title', l: 'Título principal', t: 'text', w: 'full' }, { k: 'hero_subtitle', l: 'Subtítulo', t: 'textarea', rows: 2, w: 'full' }, { k: 'about_text', l: 'Texto “Sobre nós”', t: 'textarea', rows: 4, w: 'full', h: 'Aparece com efeito de leitura ao fazer scroll. Deixa vazio para esconder a secção.' }]],
   ['Ofertas com contagem', [{ k: 'promo_title', l: 'Título da secção', t: 'text' }, { k: 'promo_end', l: 'Termina em', t: 'dt', h: 'A contagem decrescente aparece até esta data. Deixa vazio para mostrar só as ofertas. A secção mostra os produtos com preço antigo.' }]],
   ['Redes sociais', [{ k: 'instagram', l: 'Instagram (link)', t: 'text', ph: 'https://instagram.com/…' }, { k: 'facebook', l: 'Facebook (link)', t: 'text' }, { k: 'tiktok', l: 'TikTok (link)', t: 'text' }, { k: 'youtube', l: 'YouTube (link)', t: 'text' }]]
@@ -718,8 +732,8 @@ function missingWarn(only) {
   if (!list.length) return '';
   return `<div class="warn"><b>Falta configurar a base de dados</b>Não consegui ler: ${list.map(esc).join(', ')}. Abre o Supabase › SQL Editor, cola o ficheiro <b>supabase.sql</b> atualizado e clica em RUN. Depois recarrega esta página.</div>`;
 }
-const VIEWS = { resumo: dashView, pedidos: ordersView, produtos: productsView, categorias: () => crudView('categorias'), banners: () => crudView('banners'), cupoes: () => crudView('cupoes'), entregas: () => crudView('zonas'), clientes: clientsView, opinioes: () => crudView('opinioes'), definicoes: settingsView };
-const NAV = [['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['categorias', 'Categorias'], ['banners', 'Banners'], ['cupoes', 'Cupões'], ['entregas', 'Entregas'], ['clientes', 'Clientes'], ['opinioes', 'Opiniões'], ['definicoes', 'Definições']];
+const VIEWS = { resumo: dashView, pedidos: ordersView, produtos: productsView, categorias: () => crudView('categorias'), banners: () => crudView('banners'), cupoes: () => crudView('cupoes'), entregas: () => crudView('zonas'), pagamentos: () => crudView('pagamentos'), clientes: clientsView, opinioes: () => crudView('opinioes'), definicoes: settingsView };
+const NAV = [['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['categorias', 'Categorias'], ['banners', 'Banners'], ['cupoes', 'Cupões'], ['entregas', 'Entregas'], ['pagamentos', 'Pagamentos'], ['clientes', 'Clientes'], ['opinioes', 'Opiniões'], ['definicoes', 'Definições']];
 const current = () => { const k = location.hash.replace(/^#\/?/, '') || 'resumo'; return VIEWS[k] ? k : 'resumo'; };
 function route(top) {
   const key = current(), y = scrollY;
