@@ -924,8 +924,8 @@ footer{background:var(--ink);color:var(--rose);padding:70px 0 32px}
       <div><h2>Grupo VIP</h2><p>Deixa o teu número de WhatsApp e nós adicionamos-te ao grupo VIP: novidades e ofertas em primeira mão. Sem spam.</p></div>
       <form class="vip-f" id="vipF" novalidate>
         <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="O teu número de WhatsApp" aria-label="Número de WhatsApp" maxlength="20">
-        <p class="vip-note">Ao enviares, aceitas que usemos o teu número só para te adicionar ao grupo VIP.</p>
         <button class="btn" type="submit">Enviar</button>
+        <p class="vip-note">Ao enviares, aceitas que usemos o teu número só para te adicionar ao grupo VIP.</p>
       </form>
     </div>
   </div>
@@ -1811,11 +1811,15 @@ function renderTests() {
 }
 $('#vipF').addEventListener('submit', async e => {
   e.preventDefault();
-  const f = e.currentTarget, phone = f.phone.value.replace(/[^\d+]/g, '');
-  if (phone.replace(/\D/g, '').length < 9) { toast('Número inválido'); f.phone.focus(); return; }
+  const f = e.currentTarget; let phone = f.phone.value.replace(/\D/g, '');
+  if (phone.length === 9) phone = '244' + phone;
+  if (phone.length < 9) { toast('Número inválido'); f.phone.focus(); return; }
   const b = f.querySelector('button'); b.disabled = true;
-  try { await insert('leads', { phone }, '?on_conflict=phone'); f.outerHTML = `<p class="vip-ok">Número enviado! Vamos adicionar-te ao grupo VIP em breve. Obrigada!</p>`; }
-  catch (err) { b.disabled = false; toast('Não foi possível guardar. Tenta outra vez.'); }
+  try { await insert('leads', { phone }); }
+  catch (err) {
+    if (!/ 409$/.test(err.message)) { b.disabled = false; toast('Não foi possível enviar. Tenta outra vez ou fala connosco no WhatsApp.'); return; } /* 409 = número já estava na lista */
+  }
+  f.outerHTML = `<p class="vip-ok">Número enviado! Vamos adicionar-te ao grupo VIP em breve. Obrigada!</p>`;
 });
 function seo() {
   const items = S.products.filter(p => p.active !== false).slice(0, 20).map((p, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'Product', name: p.name, image: imgs(p)[0] || undefined, description: p.description || undefined, offers: { '@type': 'Offer', priceCurrency: 'AOA', price: p.price, availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } } }));
