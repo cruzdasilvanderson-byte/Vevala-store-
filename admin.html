@@ -267,7 +267,7 @@ const D = { categories: [], delivery_zones: [], payment_methods: [], products: [
 const kz = n => Number(n || 0).toLocaleString('pt-PT', { maximumFractionDigits: 0, useGrouping: 'always' }) + ' ' + (D.settings.currency || 'Kz');
 const STATUS = { novo: 'Novo', confirmado: 'Confirmado', enviado: 'Enviado', entregue: 'Entregue', cancelado: 'Cancelado' };
 const REV = ['confirmado', 'enviado', 'entregue'];   /* estados que contam como venda */
-const UI = { ord: { status: 'todos', q: '' }, prd: { q: '', cat: 'all' }, cli: { q: '' }, period: 30 };
+const UI = { ord: { status: 'todos', q: '' }, prd: { q: '', cat: 'all' }, cli: { q: '' }, vip: { f: 'novos' }, period: 30 };
 
 let toastT;
 function toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'on' + (kind === 'err' ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), kind === 'err' ? 4200 : 2400); }
@@ -503,7 +503,7 @@ const svg = {
   copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.600 6.100.7-4.500 4.200 1.200 6L12 17l-5.400 3 1.200-6L3.300 9.800l6.100-.7z"/></svg>'
 };
-const li = o => `<article class="li"><div class="th">${o.img ? `<img src="${esc(o.img)}" alt="" loading="lazy" onerror="this.remove()">` : esc(String(o.title || '?').charAt(0).toUpperCase())}</div><div class="mn"><b>${esc(o.title)}</b><span>${o.sub || ''}</span></div><div class="ac">${o.actions || ''}</div></article>`;
+const li = o => `<article class="li"><div class="th">${o.img ? `<img src="${esc(o.img)}" alt="" loading="lazy" onerror="this.remove()">` : esc(o.th || String(o.title || '?').charAt(0).toUpperCase())}</div><div class="mn"><b>${esc(o.title)}</b><span>${o.sub || ''}</span></div><div class="ac">${o.actions || ''}</div></article>`;
 const sw = (on, attrs) => `<button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="Ativar/desativar" ${attrs}></button>`;
 const ib = (cls, ico, attrs, label) => `<button class="ib ${cls}" ${attrs} aria-label="${label}" title="${label}">${ico}</button>`;
 
@@ -683,11 +683,22 @@ function customerList() {
   return [...map.values()].sort((a, b) => b.spent - a.spent || String(b.last).localeCompare(String(a.last)));
 }
 function clientsView() {
-  $('#view').innerHTML = `${missingWarn(['customers', 'leads'])}<div class="ph"><div><h1>Clientes</h1><p>${customerList().length} cliente(s) · ${D.leads.length} na lista VIP</p></div><button class="btn sec sm" data-csv="clients">Exportar CSV</button></div>
+  $('#view').innerHTML = `${missingWarn(['customers', 'leads'])}<div class="ph"><div><h1>Clientes</h1><p>${customerList().length} cliente(s) · ${D.leads.length} no grupo VIP</p></div><button class="btn sec sm" data-csv="clients">Exportar CSV</button></div>
     <div class="bar2"><div class="search"><input id="cq" type="search" placeholder="Pesquisar nome ou telefone…" value="${esc(UI.cli.q)}" aria-label="Pesquisar"></div></div><div id="cList"></div>
-    <div class="ph" style="margin-top:30px"><div><h1 style="font-size:1.7rem">Lista VIP</h1><p>Números que pediram novidades e ofertas no WhatsApp.</p></div><div class="acts" style="margin:0"><button class="btn sec sm" data-copy="${esc(D.leads.map(l => l.phone).join('\n'))}">Copiar números</button><button class="btn sec sm" data-csv="leads">Exportar CSV</button></div></div>
-    ${D.leads.length ? D.leads.map(l => li({ title: l.phone, sub: fdate(l.created_at), actions: `<a class="btn wa sm" href="${esc(waTo(l.phone, ''))}" target="_blank" rel="noopener">WhatsApp</a>` })).join('') : '<div class="card empty"><b>Lista vazia</b>Quando alguém se inscrever na loja, aparece aqui.</div>'}`;
+    <div class="card" style="margin-top:26px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>Grupo VIP</b><div class="sub" style="color:var(--muted);font-size:.9rem">${D.leads.filter(l => !l.added).length} número(s) por adicionar ao grupo.</div></div><a class="btn sec sm" href="#/vip">Abrir Grupo VIP</a></div>`;
   drawClients();
+}
+function vipView() {
+  const f = UI.vip.f, pend = D.leads.filter(l => !l.added), done = D.leads.filter(l => l.added);
+  const list = f === 'novos' ? pend : f === 'feitos' ? done : D.leads;
+  const nice = p => { let d = digits(p); if (d.length === 9) d = '244' + d; return '+' + d; };
+  const miss = D.leads.length && D.leads.some(l => !('added' in l));
+  $('#view').innerHTML = `${missingWarn(['leads'])}${miss ? '<div class="warn"><b>Falta uma atualização da base de dados.</b>Corre o ficheiro supabase.sql no Supabase para poderes marcar quem já foi adicionado.</div>' : ''}
+    <div class="ph"><div><h1>Grupo VIP</h1><p>Números que se inscreveram na loja. Adiciona-os ao grupo de WhatsApp e marca como adicionados.</p></div>
+    <div class="acts" style="margin:0"><button class="btn pri sm" data-copy="${esc(pend.map(l => nice(l.phone)).join('\n'))}" ${pend.length ? '' : 'disabled'}>Copiar por adicionar (${pend.length})</button><button class="btn sec sm" data-csv="leads">Exportar CSV</button></div></div>
+    <div class="chips">${[['novos', 'Por adicionar', pend.length], ['feitos', 'Adicionados', done.length], ['todos', 'Todos', D.leads.length]].map(([k, t, n]) => `<button class="chip ${f === k ? 'on' : ''}" data-vf="${k}">${t}<em>${n}</em></button>`).join('')}</div>
+    ${list.length ? list.map(l => li({ th: l.added ? '✓' : '★', title: nice(l.phone).replace(/^\+244(\d{3})(\d{3})(\d{3})$/, '+244 $1 $2 $3'), sub: (l.added ? '<b style="color:var(--ok,#2e7d32)">Adicionado</b> · ' : '') + fdate(l.created_at), actions: `<a class="btn wa sm" href="${esc(waTo(l.phone, 'Olá! Recebemos o teu número e vamos adicionar-te ao grupo VIP da ' + (D.settings.store_name || 'Vevala') + '.'))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn ${l.added ? 'sec' : 'pri'} sm" data-vipadd="${l.id}">${l.added ? 'Desfazer' : 'Marcar adicionado'}</button><button class="btn dng sm" data-vipdel="${l.id}" aria-label="Apagar">Apagar</button>` })).join('') : `<div class="card empty"><b>${f === 'novos' ? 'Ninguém à espera' : 'Lista vazia'}</b>${f === 'novos' ? 'Todos os números já foram adicionados ao grupo.' : 'Quando alguém enviar o número na loja, aparece aqui.'}</div>`}
+    ${f === 'novos' && pend.length > 1 ? `<div class="acts" style="margin-top:14px"><button class="btn sec sm" data-vipall="1">Marcar todos como adicionados</button></div>` : ''}`;
 }
 function drawClients() {
   const q = UI.cli.q.toLowerCase(), list = customerList().filter(c => !q || `${c.name} ${c.phone}`.toLowerCase().includes(q));
@@ -732,8 +743,8 @@ function missingWarn(only) {
   if (!list.length) return '';
   return `<div class="warn"><b>Falta configurar a base de dados</b>Não consegui ler: ${list.map(esc).join(', ')}. Abre o Supabase › SQL Editor, cola o ficheiro <b>supabase.sql</b> atualizado e clica em RUN. Depois recarrega esta página.</div>`;
 }
-const VIEWS = { resumo: dashView, pedidos: ordersView, produtos: productsView, categorias: () => crudView('categorias'), banners: () => crudView('banners'), cupoes: () => crudView('cupoes'), entregas: () => crudView('zonas'), pagamentos: () => crudView('pagamentos'), clientes: clientsView, opinioes: () => crudView('opinioes'), definicoes: settingsView };
-const NAV = [['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['categorias', 'Categorias'], ['banners', 'Banners'], ['cupoes', 'Cupões'], ['entregas', 'Entregas'], ['pagamentos', 'Pagamentos'], ['clientes', 'Clientes'], ['opinioes', 'Opiniões'], ['definicoes', 'Definições']];
+const VIEWS = { resumo: dashView, pedidos: ordersView, produtos: productsView, categorias: () => crudView('categorias'), banners: () => crudView('banners'), cupoes: () => crudView('cupoes'), entregas: () => crudView('zonas'), pagamentos: () => crudView('pagamentos'), clientes: clientsView, vip: vipView, opinioes: () => crudView('opinioes'), definicoes: settingsView };
+const NAV = [['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['categorias', 'Categorias'], ['banners', 'Banners'], ['cupoes', 'Cupões'], ['entregas', 'Entregas'], ['pagamentos', 'Pagamentos'], ['clientes', 'Clientes'], ['vip', 'Grupo VIP'], ['opinioes', 'Opiniões'], ['definicoes', 'Definições']];
 const current = () => { const k = location.hash.replace(/^#\/?/, '') || 'resumo'; return VIEWS[k] ? k : 'resumo'; };
 function route(top) {
   const key = current(), y = scrollY;
@@ -743,6 +754,7 @@ function route(top) {
 }
 function updateBadge() {
   const n = D.orders.filter(o => o.status === 'novo').length, b = $('#nbOrd'); if (b) b.textContent = n || '';
+  const v = D.leads.filter(l => !l.added).length, vb = $('#nbVip'); if (vb) vb.textContent = v || '';
   document.title = (n ? `(${n}) ` : '') + 'Vevala Style — Painel';
 }
 addEventListener('hashchange', () => { if (SES) { const a = $(`#nav a[data-k="${current()}"]`); route(true); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); } });
@@ -769,12 +781,24 @@ document.addEventListener('click', async e => {
       el.disabled = true; await setStatus(o, st); toast('Estado: ' + STATUS[st]); orderModal(o.id); route(); return;
     }
     if ((el = t.closest('[data-rmo]'))) { if (await confirmBox('Apagar este pedido definitivamente?')) { await dbDelete('orders', el.dataset.rmo); closeModal(); updateBadge(); toast('Pedido apagado'); route(); } return; }
+    if ((el = t.closest('[data-vf]'))) { UI.vip.f = el.dataset.vf; route(); return; }
+    if ((el = t.closest('[data-vipadd]'))) {
+      const l = D.leads.find(x => x.id === el.dataset.vipadd); el.disabled = true;
+      try { await dbUpdate('leads', l.id, { added: !l.added }); } catch (err) { el.disabled = false; toast('Corre o supabase.sql no Supabase para usar esta opção.', 'err'); return; }
+      updateBadge(); toast(l.added ? 'Marcado como adicionado' : 'Voltou para “por adicionar”'); route(); return;
+    }
+    if ((el = t.closest('[data-vipall]'))) {
+      const ps = D.leads.filter(l => !l.added); if (!ps.length || !(await confirmBox(`Marcar ${ps.length} número(s) como adicionados ao grupo?`))) return;
+      try { for (const l of ps) await dbUpdate('leads', l.id, { added: true }); } catch (err) { toast('Corre o supabase.sql no Supabase para usar esta opção.', 'err'); route(); return; }
+      updateBadge(); toast('Todos marcados como adicionados'); route(); return;
+    }
+    if ((el = t.closest('[data-vipdel]'))) { if (await confirmBox('Apagar este número da lista?')) { await dbDelete('leads', el.dataset.vipdel); updateBadge(); toast('Apagado'); route(); } return; }
     if ((el = t.closest('[data-copy]'))) { try { await navigator.clipboard.writeText(el.dataset.copy); toast('Copiado'); } catch { toast('Não foi possível copiar', 'err'); } return; }
     if ((el = t.closest('[data-csv]'))) {
       const k = el.dataset.csv;
       if (k === 'orders') csv([['Código', 'Data', 'Cliente', 'Telefone', 'Zona', 'Endereço', 'Pagamento', 'Itens', 'Subtotal', 'Desconto', 'Entrega', 'Total', 'Estado'], ...D.orders.map(o => [o.code, o.created_at, o.customer_name, o.customer_phone, o.zone, o.address, o.payment_method, (o.items || []).map(i => `${i.qty}x ${i.name}`).join(' | '), o.subtotal, o.discount, o.shipping, o.total, o.status])], 'pedidos-vevala.csv');
       if (k === 'clients') csv([['Nome', 'Telefone', 'Pedidos', 'Total gasto', 'Último pedido'], ...customerList().map(c => [c.name, c.phone, c.orders, c.spent, c.last])], 'clientes-vevala.csv');
-      if (k === 'leads') csv([['Telefone', 'Data'], ...D.leads.map(l => [l.phone, l.created_at])], 'lista-vip-vevala.csv');
+      if (k === 'leads') csv([['Telefone', 'Adicionado ao grupo', 'Data'], ...D.leads.map(l => [l.phone, l.added ? 'sim' : 'não', l.created_at])], 'grupo-vip-vevala.csv');
       return;
     }
   } catch (err) { toast(err.message || 'Erro', 'err'); }
@@ -806,7 +830,10 @@ function startPolling() {
     if (document.hidden || !SES) return;
     try {
       const rows = await api('GET', 'orders?select=*&order=created_at.desc'), before = D.orders.length;
-      D.orders = rows || []; updateBadge();
+      D.orders = rows || [];
+      const lb = D.leads.length; try { D.leads = (await api('GET', 'leads?select=*&order=created_at.desc')) || []; } catch (e) {}
+      updateBadge();
+      if (D.leads.length > lb) { toast('Novo número no Grupo VIP!'); if (current() === 'vip' && !$('#modal').classList.contains('on')) route(); }
       if (D.orders.length > before) { toast(`Novo pedido recebido!`); if (['resumo', 'pedidos'].includes(current()) && !$('#modal').classList.contains('on')) route(); }
     } catch (e) { /* ignora falhas de rede pontuais */ }
   }, 40000);
@@ -816,7 +843,7 @@ function startPolling() {
 function showLogin() { $('#app').classList.remove('on'); $('#login').classList.remove('hide'); $('#boot').classList.add('hide'); setTimeout(() => $('#lgE').focus(), 50); }
 async function enterApp() {
   $('#login').classList.add('hide'); $('#boot').classList.remove('hide');
-  $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}${k === 'pedidos' ? '<span class="nb" id="nbOrd"></span>' : ''}</a>`).join('');
+  $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}${k === 'pedidos' ? '<span class="nb" id="nbOrd"></span>' : ''}${k === 'vip' ? '<span class="nb" id="nbVip"></span>' : ''}</a>`).join('');
   try { await loadAll(); } catch (e) { if (!SES) return; toast(e.message, 'err'); }
   if (!SES) return;
   $('#app').classList.add('on'); $('#boot').classList.add('hide');

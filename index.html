@@ -230,6 +230,32 @@ header.hd.solid .nav a:hover{background:rgba(74,16,38,.07)}
   .slide.photo .s-txt h1{font-size:clamp(2.5rem,8.5vw,5.8rem)}
 }
 
+/* ---------- animações premium ---------- */
+/* entrada do menu em vidro */
+.ready header.hd .wrap{animation:dropin 1s var(--ease) .15s both}
+@keyframes dropin{from{opacity:0;transform:translateY(-26px) scale(.97)}to{opacity:1;transform:none}}
+/* brilho que passa nos botões principais */
+.btn.pri,.btn.sec{position:relative;overflow:hidden;isolation:isolate}
+.btn.pri::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.38) 50%,transparent 65%);transform:translateX(-130%);transition:transform .9s var(--ease)}
+@media(hover:hover){.btn.pri:hover::after{transform:translateX(130%)}}
+/* botões magnéticos */
+[data-mag]{transition:transform .35s var(--ease),background .3s,box-shadow .3s,color .3s}
+/* luz que segue o rato no hero */
+.hero::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(420px circle at var(--mx,70%) var(--my,35%),rgba(212,169,90,.16),transparent 62%);opacity:0;transition:opacity .6s}
+.hero.lit::after{opacity:1}
+.hbar{z-index:3}
+/* fotos dos produtos revelam-se com zoom suave */
+.card.fd .c-img img:first-child{transform:scale(1.14)}
+.card.fd.in .c-img img:first-child{transform:none}
+.card.fd.in:hover .c-img img:first-child{transform:scale(1.05)}
+/* título das secções: traço dourado que cresce */
+.hd2 h2.ln{position:relative}
+/* foto a voar para o carrinho */
+.fly{position:fixed;z-index:500;pointer-events:none;border-radius:14px;object-fit:cover;box-shadow:0 18px 40px -10px rgba(74,16,38,.55)}
+#bCart.hit{animation:bump .5s var(--ease)}
+/* confetes */
+.cf{position:fixed;z-index:600;width:9px;height:14px;border-radius:2px;pointer-events:none}
+
 /* ---------- marquee ---------- */
 .mq{background:var(--wine);color:var(--rose);overflow:hidden;white-space:nowrap;padding:20px 0}
 .mq-t{display:inline-flex;gap:54px;animation:slide 34s linear infinite;font-family:var(--serif);font-size:clamp(1.3rem,3vw,1.9rem);font-style:italic;padding-left:54px}
@@ -525,6 +551,7 @@ footer{background:var(--ink);color:var(--rose);padding:70px 0 32px}
 .vip-f input:focus{border-color:var(--brass-2)}
 .vip-f .btn{background:var(--brass-2);color:var(--ink)}
 .vip-ok{font-family:var(--serif);font-size:1.5rem;color:var(--brass-2)}
+.vip-note{flex:1 1 100%;font-size:.78rem;color:var(--rose);opacity:.85;margin:2px 6px 0}
 @media(min-width:900px){.vip-in{grid-template-columns:1.2fr 1fr;align-items:center;padding:58px}}
 
 .pf{border:0;padding:0;margin:0}
@@ -894,10 +921,11 @@ footer{background:var(--ink);color:var(--rose);padding:70px 0 32px}
 <section class="vip" id="vip">
   <div class="wrap">
     <div class="vip-in fd">
-      <div><h2>Lista VIP</h2><p>Novidades e ofertas em primeira mão, direto no teu WhatsApp. Sem spam.</p></div>
+      <div><h2>Grupo VIP</h2><p>Deixa o teu número de WhatsApp e nós adicionamos-te ao grupo VIP: novidades e ofertas em primeira mão. Sem spam.</p></div>
       <form class="vip-f" id="vipF" novalidate>
-        <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="O teu número de WhatsApp" aria-label="Número de WhatsApp">
-        <button class="btn" type="submit">Quero entrar</button>
+        <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="O teu número de WhatsApp" aria-label="Número de WhatsApp" maxlength="20">
+        <p class="vip-note">Ao enviares, aceitas que usemos o teu número só para te adicionar ao grupo VIP.</p>
+        <button class="btn" type="submit">Enviar</button>
       </form>
     </div>
   </div>
@@ -1122,7 +1150,7 @@ function renderHero() {
           <h1>${esc(b.title || s.hero_title)}</h1>
           <p>${esc(b.subtitle || s.hero_subtitle)}</p>
           <div class="cta">
-            <a class="btn pri" href="${esc(b.link || '#loja')}">${esc(b.button_text || 'Ver coleção')}</a>
+            <a class="btn pri" data-mag href="${esc(b.link || '#loja')}">${esc(b.button_text || 'Ver coleção')}</a>
             <a class="btn sec" href="${waLink('Olá! Quero ver as novidades da ' + s.store_name)}" target="_blank" rel="noopener">Falar no WhatsApp</a>
           </div>
         </div>
@@ -1495,8 +1523,9 @@ function renderCk(onlySum) {
   $('#ckSteps').innerHTML = fin ? '' : CK_STEPS.map((t, i) => { const n = i + 1, cls = n < c.step ? 'done' : n === c.step ? 'on' : '';
     return `<li class="${cls}" ${n === c.step ? 'aria-current="step"' : ''}>${n < c.step ? `<button type="button" data-ckstep="${n}" aria-label="Voltar a ${t}"><span class="n">✓</span>${t}</button>` : `<span class="n">${n}</span>${t}`}</li>`; }).join('');
   $('#ckMain').innerHTML = c.step === 'done' ? doneHtml(c.order) : c.step === 'fail' ? failHtml(c.order) : stepHtml(T);
+  if (c.step === 'done' && !c.conf) { c.conf = 1; setTimeout(confetti, 250); }
 }
-function ckGo(n) { S.ck.step = n; S.ck.err = {}; renderCk(); $('#ckBody').scrollTop = 0; setTimeout(() => $('#ckMain input:not([type=radio])')?.focus({ preventScroll: true }), 60); }
+function ckGo(n) { const prev = S.ck.step; S.ck.step = n; S.ck.err = {}; renderCk(); if (!reduce && typeof prev === 'number') $('#ckMain').animate([{ opacity: 0, transform: `translateX(${n > prev ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }); $('#ckBody').scrollTop = 0; setTimeout(() => $('#ckMain input:not([type=radio])')?.focus({ preventScroll: true }), 60); }
 function focusErr() { setTimeout(() => { const el = $('#ckMain [aria-invalid="true"]') || $('#ckMain .er'); if (el) { el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); el.focus?.({ preventScroll: true }); } }, 40); }
 function ckValidate(step) {
   const d = S.ck.d, e = {};
@@ -1630,7 +1659,7 @@ document.addEventListener('click', e => {
   if ((el = t.closest('[data-size]'))) { cur.size = el.dataset.size; drawProduct(); return; }
   if ((el = t.closest('[data-color]'))) { cur.color = el.dataset.color; drawProduct(); return; }
   if ((el = t.closest('[data-q]'))) { const max = cur.p.stock > 0 ? cur.p.stock : 99; cur.qty = Math.min(max, Math.max(1, cur.qty + +el.dataset.q)); const s = $('.q span', $('#shIn')); if (s) s.textContent = cur.qty; return; }
-  if (t.closest('[data-add]')) { if (needOpts()) return; addToCart(cur.p, cur.size, cur.color, cur.qty); closeLayer($('#sheet')); toast('Adicionado ao carrinho'); return; }
+  if (t.closest('[data-add]')) { if (needOpts()) return; flyToCart($('#main img')); addToCart(cur.p, cur.size, cur.color, cur.qty); closeLayer($('#sheet')); toast('Adicionado ao carrinho'); return; }
   if (t.closest('[data-buynow]')) { if (needOpts()) return; addToCart(cur.p, cur.size, cur.color, cur.qty); closeLayer($('#sheet')); openCheckout(); return; }
   if (t.closest('[data-share]')) {
     const p = cur.p, data = { title: p.name, text: `${p.name} — ${fmt(p.price)} na ${S.settings.store_name}`, url: location.href.split('#')[0] + '#p=' + encodeURIComponent(p.id) };
@@ -1682,6 +1711,43 @@ function onScroll() {
 }
 addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
 addEventListener('resize', colNav);
+
+/* ---------- animações premium (JS) ---------- */
+const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+function flyToCart(srcImg) {
+  if (reduce || !srcImg || !srcImg.getBoundingClientRect) { $('#bCart').classList.add('hit'); setTimeout(() => $('#bCart').classList.remove('hit'), 500); return; }
+  const a = srcImg.getBoundingClientRect(), c = $('#bCart').getBoundingClientRect();
+  if (!a.width) return;
+  const f = document.createElement('img'); f.className = 'fly'; f.src = srcImg.currentSrc || srcImg.src; f.alt = '';
+  const w = Math.min(a.width, 220), h = w * (a.height / a.width);
+  Object.assign(f.style, { left: a.left + (a.width - w) / 2 + 'px', top: a.top + (a.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+  document.body.appendChild(f);
+  const dx = c.left + c.width / 2 - (a.left + a.width / 2), dy = c.top + c.height / 2 - (a.top + a.height / 2);
+  const an = f.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * .55}px,${dy * .35 - 40}px) scale(.55)`, opacity: .95, offset: .55 }, { transform: `translate(${dx}px,${dy}px) scale(.08)`, opacity: .25 }], { duration: 850, easing: 'cubic-bezier(.5,0,.2,1)' });
+  an.onfinish = () => { f.remove(); const b = $('#bCart'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 500); };
+}
+function confetti() {
+  if (reduce) return;
+  const cols = ['#D4A95A', '#B88A3C', '#E9CFCB', '#6B1D3A', '#F8EEEB'];
+  for (let i = 0; i < 46; i++) {
+    const p = document.createElement('i'); p.className = 'cf'; p.style.background = cols[i % cols.length];
+    const x = innerWidth / 2 + (Math.random() - .5) * 120, y = innerHeight * .38; p.style.left = x + 'px'; p.style.top = y + 'px';
+    document.body.appendChild(p);
+    const ang = (Math.random() * Math.PI) + Math.PI, v = 160 + Math.random() * 360, dx = Math.cos(ang) * v, dy = Math.sin(ang) * v * .9;
+    p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) rotate(${Math.random() * 360}deg)`, opacity: 1, offset: .45 }, { transform: `translate(${dx * 1.15}px,${dy + 520}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: 1700 + Math.random() * 900, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => p.remove();
+  }
+}
+if (fine && !reduce) {
+  const hero = $('#hero');
+  hero.addEventListener('pointermove', e => { const r = hero.getBoundingClientRect(); hero.style.setProperty('--mx', (e.clientX - r.left) + 'px'); hero.style.setProperty('--my', (e.clientY - r.top) + 'px'); hero.classList.add('lit'); }, { passive: true });
+  hero.addEventListener('pointerleave', () => hero.classList.remove('lit'));
+  document.addEventListener('pointermove', e => {
+    const m = e.target.closest && e.target.closest('[data-mag]');
+    $$('[data-mag].mg').forEach(x => { if (x !== m) { x.style.transform = ''; x.classList.remove('mg'); } });
+    if (!m) return; const r = m.getBoundingClientRect();
+    m.classList.add('mg'); m.style.transform = `translate(${((e.clientX - r.left) / r.width - .5) * 10}px,${((e.clientY - r.top) / r.height - .5) * 8}px)`;
+  }, { passive: true });
+}
 
 /* ---------- reveal ao entrar no ecrã ---------- */
 let io;
@@ -1748,7 +1814,7 @@ $('#vipF').addEventListener('submit', async e => {
   const f = e.currentTarget, phone = f.phone.value.replace(/[^\d+]/g, '');
   if (phone.replace(/\D/g, '').length < 9) { toast('Número inválido'); f.phone.focus(); return; }
   const b = f.querySelector('button'); b.disabled = true;
-  try { await insert('leads', { phone }, '?on_conflict=phone'); f.outerHTML = `<p class="vip-ok">Já estás na lista VIP. Obrigada!</p>`; }
+  try { await insert('leads', { phone }, '?on_conflict=phone'); f.outerHTML = `<p class="vip-ok">Número enviado! Vamos adicionar-te ao grupo VIP em breve. Obrigada!</p>`; }
   catch (err) { b.disabled = false; toast('Não foi possível guardar. Tenta outra vez.'); }
 });
 function seo() {
